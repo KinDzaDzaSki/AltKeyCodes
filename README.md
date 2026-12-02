@@ -108,10 +108,30 @@ The build encodes the awkward truths rather than hiding them:
 
 ## Deploy
 
-Cloudflare Pages watches `main` on this repo and serves `dist/`. Pushing to `main` is the
-deploy: the live site reflects the new `dist/` within about a minute. There is no separate
-upload step, so `dist/` must be committed with any source change — a commit that only touches
-`build.py` ships nothing.
+The site is a **Cloudflare Worker with static assets** named `altkeycodes`, serving `dist/`
+through its `assets` binding. Nothing is wired to this repo — there is no Pages project and no
+Workers Builds trigger — so pushing to `main` deploys *nothing*. Deploying is one command from a
+machine authenticated to Cloudflare:
+
+```sh
+npx wrangler deploy          # reads wrangler.jsonc, uploads dist/ as the assets manifest
+```
+
+`wrangler.jsonc` pins `html_handling: auto-trailing-slash` (so `/symbol/foo` 307s to
+`/symbol/foo/`) and `not_found_handling: 404-page` (so unknown paths return `dist/404.html` with
+a 404 status). Keep it in sync with the live behaviour if that ever changes.
+
+`dist/` is generated but committed, and it is exactly what gets uploaded — commit the rebuilt
+`dist/` with any source change, or the deploy ships the old pages. Regenerate with:
+
+```sh
+python3 build_symbols.py && python3 build.py
+```
+
+The live `dist/` and the deployed assets are byte-identical apart from one line Cloudflare's Web
+Analytics injects into HTML at the edge, so `md5` comparisons of raw `curl` output will not match
+`dist/` for `.html` files; static files (`.css`, `.xml`, `.txt`, `.json`) must match exactly.
+
 
 ## Verification
 
